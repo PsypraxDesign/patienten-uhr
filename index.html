@@ -435,6 +435,29 @@
     <script>
         // Konfiguration
         const AUTO_START_HOURS = [9, 10, 11, 12, 13, 14, 15, 16, 17]; // Volle Stunden für Autostart
+        const TIMEZONE = 'Europe/Berlin'; // Explizite Zeitzone für Deutschland
+
+        // Hilfsfunktion: Aktuelle Zeit in deutscher Zeitzone
+        function getGermanTime() {
+            const now = new Date();
+            const formatter = new Intl.DateTimeFormat('de-DE', {
+                timeZone: TIMEZONE,
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit',
+                hour12: false
+            });
+            const parts = formatter.formatToParts(now);
+            const hours = parseInt(parts.find(p => p.type === 'hour').value);
+            const minutes = parseInt(parts.find(p => p.type === 'minute').value);
+            const seconds = parseInt(parts.find(p => p.type === 'second').value);
+            return {
+                hours,
+                minutes,
+                seconds,
+                formatted: `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`
+            };
+        }
         
         // State
         let sessionRunning = false;
@@ -463,17 +486,15 @@
         const SAND_BOTTOM_Y_END = 144;
 
         function updateCurrentTime() {
-            const now = new Date();
-            const hours = String(now.getHours()).padStart(2, '0');
-            const minutes = String(now.getMinutes()).padStart(2, '0');
-            currentTimeEl.textContent = `${hours}:${minutes}`;
+            const time = getGermanTime();
+            currentTimeEl.textContent = time.formatted;
         }
 
         function checkAutoStart() {
-            const now = new Date();
-            const currentHour = now.getHours();
-            const currentMinute = now.getMinutes();
-            const currentSecond = now.getSeconds();
+            const time = getGermanTime();
+            const currentHour = time.hours;
+            const currentMinute = time.minutes;
+            const currentSecond = time.seconds;
             
             // Prüfe ob wir in einer Autostart-Stunde sind
             const isAutoStartHour = AUTO_START_HOURS.includes(currentHour);
@@ -486,9 +507,9 @@
                 autoDot.classList.add('inactive');
                 autoStatus.textContent = 'Autostart inaktiv';
             }
-            
+
             // Berechne nächste Sitzung
-            updateNextSessionInfo(now);
+            updateNextSessionInfo(currentHour, currentMinute);
             
             // Autostart: Zur vollen Stunde (erste 5 Sekunden)
             if (isAutoStartHour && 
@@ -509,10 +530,7 @@
             }
         }
 
-        function updateNextSessionInfo(now) {
-            const currentHour = now.getHours();
-            const currentMinute = now.getMinutes();
-            
+        function updateNextSessionInfo(currentHour, currentMinute) {
             if (sessionRunning) {
                 nextSessionEl.textContent = '';
                 return;
