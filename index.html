@@ -1,0 +1,718 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sitzungs-Uhr</title>
+
+    <!-- PWA Meta Tags -->
+    <meta name="description" content="Timer für Psychotherapie-Sitzungen mit automatischem Start zur vollen Stunde">
+    <meta name="theme-color" content="#1a1d23">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Sitzungs-Uhr">
+    <link rel="manifest" href="manifest.json">
+    <link rel="apple-touch-icon" href="icon-192.png">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --color-bg: #1a1d23;
+            --color-surface: #242830;
+            --color-text: #e8eaed;
+            --color-text-muted: #9aa0a6;
+            --color-normal: #4ade80;
+            --color-warning: #fbbf24;
+            --color-critical: #f87171;
+            --color-glass-stroke: rgba(255, 255, 255, 0.25);
+            --sand-color: #4ade80;
+            --transition-smooth: all 0.8s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Outfit', sans-serif;
+            background: var(--color-bg);
+            color: var(--color-text);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 2rem;
+            overflow: hidden;
+            cursor: default;
+            user-select: none;
+        }
+
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: radial-gradient(ellipse at 30% 50%, rgba(74, 222, 128, 0.03) 0%, transparent 50%);
+            pointer-events: none;
+            transition: var(--transition-smooth);
+        }
+
+        body.warning::before {
+            background: radial-gradient(ellipse at 30% 50%, rgba(251, 191, 36, 0.05) 0%, transparent 50%);
+        }
+
+        body.critical::before {
+            background: radial-gradient(ellipse at 30% 50%, rgba(248, 113, 113, 0.07) 0%, transparent 50%);
+        }
+
+        .container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 2rem;
+        }
+
+        .main-layout {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 4rem;
+            width: 100%;
+            max-width: 900px;
+            height: 70vh;
+            max-height: 500px;
+        }
+
+        .hourglass-container {
+            flex-shrink: 0;
+            height: 100%;
+            aspect-ratio: 0.6;
+            max-width: 200px;
+        }
+
+        .hourglass-svg {
+            width: 100%;
+            height: 100%;
+            filter: drop-shadow(0 0 30px rgba(74, 222, 128, 0.15));
+            transition: filter 0.8s ease;
+        }
+
+        body.warning .hourglass-svg {
+            filter: drop-shadow(0 0 30px rgba(251, 191, 36, 0.25));
+        }
+
+        body.critical .hourglass-svg {
+            filter: drop-shadow(0 0 30px rgba(248, 113, 113, 0.3));
+        }
+
+        .hourglass-glass {
+            fill: none;
+            stroke: var(--color-glass-stroke);
+            stroke-width: 1.5;
+        }
+
+        .hourglass-frame {
+            fill: var(--color-surface);
+            stroke: var(--color-glass-stroke);
+            stroke-width: 1;
+        }
+
+        .sand-top, .sand-bottom {
+            fill: var(--sand-color);
+            transition: fill 0.8s ease, y 0.5s ease, height 0.5s ease;
+        }
+
+        body.warning .sand-top,
+        body.warning .sand-bottom {
+            fill: var(--color-warning);
+        }
+
+        body.critical .sand-top,
+        body.critical .sand-bottom {
+            fill: var(--color-critical);
+        }
+
+        .content {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            justify-content: center;
+            height: 100%;
+            gap: 2rem;
+        }
+
+        .current-time {
+            font-size: clamp(3rem, 10vw, 6rem);
+            font-weight: 300;
+            letter-spacing: -0.02em;
+            line-height: 1;
+            color: var(--color-text);
+        }
+
+        .session-info {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+
+        .session-label {
+            font-size: 1rem;
+            font-weight: 400;
+            color: var(--color-text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.15em;
+        }
+
+        .session-time {
+            font-size: clamp(2.5rem, 8vw, 4.5rem);
+            font-weight: 500;
+            letter-spacing: 0.02em;
+            transition: color 0.8s ease;
+            line-height: 1;
+        }
+
+        .session-time.normal { color: var(--color-normal); }
+        .session-time.warning { color: var(--color-warning); }
+        .session-time.critical { color: var(--color-critical); }
+        .session-time.idle { color: var(--color-text-muted); }
+
+        .controls {
+            display: flex;
+            gap: 1rem;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        .btn {
+            padding: 0.875rem 1.75rem;
+            font-family: 'Outfit', sans-serif;
+            font-size: 0.9rem;
+            font-weight: 500;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            background: var(--color-surface);
+            color: var(--color-text);
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+        }
+
+        .btn:active {
+            transform: translateY(0);
+        }
+
+        .btn-primary {
+            background: var(--color-normal);
+            color: var(--color-bg);
+        }
+
+        .btn-primary.running {
+            background: var(--color-warning);
+        }
+
+        .btn-danger {
+            background: transparent;
+            border: 1px solid var(--color-critical);
+            color: var(--color-critical);
+        }
+
+        .btn-fullscreen {
+            position: fixed;
+            top: 1rem;
+            right: 1rem;
+            padding: 0.5rem;
+            background: transparent;
+            border: 1px solid var(--color-text-muted);
+            color: var(--color-text-muted);
+        }
+
+        .btn-fullscreen:hover {
+            border-color: var(--color-text);
+            color: var(--color-text);
+        }
+
+        .settings {
+            position: fixed;
+            bottom: 1rem;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            padding: 0.75rem 1.25rem;
+            background: var(--color-surface);
+            border-radius: 8px;
+            font-size: 0.875rem;
+        }
+
+        .settings label {
+            color: var(--color-text-muted);
+        }
+
+        .settings input {
+            width: 60px;
+            padding: 0.375rem 0.5rem;
+            font-family: 'Outfit', sans-serif;
+            font-size: 0.875rem;
+            background: var(--color-bg);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 4px;
+            color: var(--color-text);
+            text-align: center;
+        }
+
+        .settings input:focus {
+            outline: none;
+            border-color: var(--color-normal);
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+
+        .session-time.critical {
+            animation: pulse 2s ease-in-out infinite;
+        }
+
+        :fullscreen .btn-fullscreen {
+            display: none;
+        }
+
+        :fullscreen .settings {
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+
+        :fullscreen:hover .settings {
+            opacity: 1;
+        }
+
+        /* Auto-Start Indikator */
+        .auto-indicator {
+            position: fixed;
+            top: 1rem;
+            left: 1rem;
+            font-size: 0.75rem;
+            color: var(--color-text-muted);
+            display: flex;
+            flex-direction: column;
+            gap: 0.25rem;
+        }
+
+        .auto-indicator .status {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .auto-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--color-normal);
+        }
+
+        .auto-dot.inactive {
+            background: var(--color-text-muted);
+        }
+
+        @media (max-width: 600px) {
+            .main-layout {
+                flex-direction: column;
+                gap: 2rem;
+                height: auto;
+                max-height: none;
+            }
+            
+            .hourglass-container {
+                height: 250px;
+                width: auto;
+            }
+            
+            .content {
+                align-items: center;
+            }
+            
+            .session-info {
+                align-items: center;
+            }
+        }
+    </style>
+</head>
+<body>
+    <button class="btn btn-fullscreen" onclick="toggleFullscreen()" title="Vollbild">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/>
+        </svg>
+    </button>
+
+    <div class="auto-indicator">
+        <div class="status">
+            <span class="auto-dot" id="autoDot"></span>
+            <span id="autoStatus">Autostart aktiv</span>
+        </div>
+        <span id="nextSession"></span>
+    </div>
+
+    <div class="container">
+        <div class="main-layout">
+            <div class="hourglass-container">
+                <svg class="hourglass-svg" viewBox="0 0 100 160" preserveAspectRatio="xMidYMid meet">
+                    <defs>
+                        <clipPath id="clipTop">
+                            <path d="M20,15 L80,15 L80,65 L55,78 L45,78 L20,65 Z"/>
+                        </clipPath>
+                        <clipPath id="clipBottom">
+                            <path d="M45,82 L55,82 L80,95 L80,145 L20,145 L20,95 Z"/>
+                        </clipPath>
+                    </defs>
+
+                    <rect class="hourglass-frame" x="15" y="5" width="70" height="10" rx="3"/>
+                    <rect class="hourglass-frame" x="15" y="145" width="70" height="10" rx="3"/>
+
+                    <path class="hourglass-glass" d="
+                        M20,15 
+                        L20,65 
+                        Q20,75 50,80 
+                        Q80,75 80,65 
+                        L80,15
+                        M20,145 
+                        L20,95 
+                        Q20,85 50,80 
+                        Q80,85 80,95 
+                        L80,145
+                    "/>
+
+                    <rect class="sand-top" id="sandTop" x="21" y="16" width="58" height="48"/>
+                    <rect class="sand-bottom" id="sandBottom" x="21" y="144" width="58" height="0"/>
+                </svg>
+            </div>
+
+            <div class="content">
+                <div class="current-time" id="currentTime">00:00</div>
+
+                <div class="session-info">
+                    <div class="session-label" id="sessionLabel">Bereit</div>
+                    <div class="session-time idle" id="sessionTime">--:--</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="controls">
+            <button class="btn btn-primary" id="startBtn" onclick="manualStart()">
+                Manuell starten
+            </button>
+            <button class="btn btn-danger" id="resetBtn" onclick="resetSession()">
+                Zurücksetzen
+            </button>
+        </div>
+    </div>
+
+    <div class="settings">
+        <label>Sitzungsdauer:</label>
+        <input type="number" id="durationInput" value="50" min="1" max="120" onchange="updateDuration()">
+        <span>Minuten</span>
+    </div>
+
+    <script>
+        // Konfiguration
+        const AUTO_START_HOURS = [9, 10, 11, 12, 13, 14, 15, 16, 17]; // Volle Stunden für Autostart
+        
+        // State
+        let sessionRunning = false;
+        let sessionStartTime = null;
+        let sessionDuration = 50 * 60 * 1000;
+        let warningPlayed = { ten: false, five: false };
+        let lastAutoStartHour = -1; // Verhindert mehrfachen Start in derselben Stunde
+        
+        // DOM Elements
+        const currentTimeEl = document.getElementById('currentTime');
+        const sessionTimeEl = document.getElementById('sessionTime');
+        const sessionLabelEl = document.getElementById('sessionLabel');
+        const sandTopEl = document.getElementById('sandTop');
+        const sandBottomEl = document.getElementById('sandBottom');
+        const startBtn = document.getElementById('startBtn');
+        const resetBtn = document.getElementById('resetBtn');
+        const durationInput = document.getElementById('durationInput');
+        const autoDot = document.getElementById('autoDot');
+        const autoStatus = document.getElementById('autoStatus');
+        const nextSessionEl = document.getElementById('nextSession');
+
+        // Sanduhr-Konstanten
+        const SAND_TOP_MAX_HEIGHT = 48;
+        const SAND_TOP_Y_START = 16;
+        const SAND_BOTTOM_MAX_HEIGHT = 48;
+        const SAND_BOTTOM_Y_END = 144;
+
+        function updateCurrentTime() {
+            const now = new Date();
+            const hours = String(now.getHours()).padStart(2, '0');
+            const minutes = String(now.getMinutes()).padStart(2, '0');
+            currentTimeEl.textContent = `${hours}:${minutes}`;
+        }
+
+        function checkAutoStart() {
+            const now = new Date();
+            const currentHour = now.getHours();
+            const currentMinute = now.getMinutes();
+            const currentSecond = now.getSeconds();
+            
+            // Prüfe ob wir in einer Autostart-Stunde sind
+            const isAutoStartHour = AUTO_START_HOURS.includes(currentHour);
+            
+            // Update Autostart-Indikator
+            if (isAutoStartHour || (currentHour < 17 && currentHour >= 8)) {
+                autoDot.classList.remove('inactive');
+                autoStatus.textContent = 'Autostart aktiv (9-17 Uhr)';
+            } else {
+                autoDot.classList.add('inactive');
+                autoStatus.textContent = 'Autostart inaktiv';
+            }
+            
+            // Berechne nächste Sitzung
+            updateNextSessionInfo(now);
+            
+            // Autostart: Zur vollen Stunde (erste 5 Sekunden)
+            if (isAutoStartHour && 
+                currentMinute === 0 && 
+                currentSecond < 5 && 
+                currentHour !== lastAutoStartHour &&
+                !sessionRunning) {
+                
+                lastAutoStartHour = currentHour;
+                startSession();
+            }
+            
+            // Reset lastAutoStartHour wenn wir in einer neuen Stunde sind
+            if (currentMinute > 0 && lastAutoStartHour === currentHour) {
+                // Erlaube erneuten Start erst in der nächsten Stunde
+            } else if (currentHour !== lastAutoStartHour && currentMinute > 0) {
+                lastAutoStartHour = -1;
+            }
+        }
+
+        function updateNextSessionInfo(now) {
+            const currentHour = now.getHours();
+            const currentMinute = now.getMinutes();
+            
+            if (sessionRunning) {
+                nextSessionEl.textContent = '';
+                return;
+            }
+            
+            // Finde nächste Autostart-Stunde
+            let nextHour = AUTO_START_HOURS.find(h => h > currentHour || (h === currentHour && currentMinute === 0));
+            
+            if (nextHour === undefined) {
+                // Keine weiteren Sitzungen heute
+                if (currentHour >= 17) {
+                    nextSessionEl.textContent = 'Morgen ab 9:00 Uhr';
+                } else {
+                    nextSessionEl.textContent = `Nächste: ${AUTO_START_HOURS[0]}:00 Uhr`;
+                }
+            } else {
+                if (nextHour === currentHour && currentMinute === 0) {
+                    nextSessionEl.textContent = 'Startet jetzt...';
+                } else {
+                    nextSessionEl.textContent = `Nächste: ${nextHour}:00 Uhr`;
+                }
+            }
+        }
+
+        function updateHourglass(progress) {
+            const remainingRatio = 1 - progress;
+            
+            const topHeight = SAND_TOP_MAX_HEIGHT * remainingRatio;
+            const topY = SAND_TOP_Y_START + (SAND_TOP_MAX_HEIGHT - topHeight);
+            sandTopEl.setAttribute('y', topY);
+            sandTopEl.setAttribute('height', Math.max(0, topHeight));
+            
+            const bottomHeight = SAND_BOTTOM_MAX_HEIGHT * progress;
+            const bottomY = SAND_BOTTOM_Y_END - bottomHeight;
+            sandBottomEl.setAttribute('y', bottomY);
+            sandBottomEl.setAttribute('height', Math.max(0, bottomHeight));
+        }
+
+        function updateSessionTimer() {
+            if (!sessionRunning || !sessionStartTime) return;
+
+            const elapsed = Date.now() - sessionStartTime;
+            const remaining = Math.max(0, sessionDuration - elapsed);
+            const progress = Math.min(1, elapsed / sessionDuration);
+
+            const remainingMinutes = Math.floor(remaining / 60000);
+            const remainingSeconds = Math.floor((remaining % 60000) / 1000);
+
+            sessionTimeEl.textContent = `${String(remainingMinutes).padStart(2, '0')}:${String(remainingSeconds).padStart(2, '0')}`;
+            updateHourglass(progress);
+
+            if (remaining <= 0) {
+                sessionLabelEl.textContent = 'Zeit abgelaufen';
+            } else if (remainingMinutes === 0) {
+                sessionLabelEl.textContent = `Noch ${remainingSeconds} Sek`;
+            } else {
+                sessionLabelEl.textContent = `Noch ${remainingMinutes} Min`;
+            }
+
+            const tenMinutes = 10 * 60 * 1000;
+            const fiveMinutes = 5 * 60 * 1000;
+
+            if (remaining <= fiveMinutes && remaining > 0) {
+                setSessionState('critical');
+                if (!warningPlayed.five) {
+                    playWarningSound();
+                    warningPlayed.five = true;
+                }
+            } else if (remaining <= tenMinutes && remaining > 0) {
+                setSessionState('warning');
+                if (!warningPlayed.ten) {
+                    playWarningSound();
+                    warningPlayed.ten = true;
+                }
+            } else if (remaining > 0) {
+                setSessionState('normal');
+            } else {
+                setSessionState('critical');
+                sessionRunning = false;
+                startBtn.textContent = 'Manuell starten';
+                startBtn.classList.remove('running');
+            }
+        }
+
+        function setSessionState(state) {
+            sessionTimeEl.className = `session-time ${state}`;
+            document.body.className = state;
+        }
+
+        function playWarningSound() {
+            try {
+                const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                const oscillator = audioContext.createOscillator();
+                const gainNode = audioContext.createGain();
+                
+                oscillator.connect(gainNode);
+                gainNode.connect(audioContext.destination);
+                oscillator.frequency.value = 440;
+                oscillator.type = 'sine';
+                
+                gainNode.gain.setValueAtTime(0, audioContext.currentTime);
+                gainNode.gain.linearRampToValueAtTime(0.3, audioContext.currentTime + 0.1);
+                gainNode.gain.linearRampToValueAtTime(0, audioContext.currentTime + 1);
+                
+                oscillator.start(audioContext.currentTime);
+                oscillator.stop(audioContext.currentTime + 1);
+                
+                setTimeout(() => {
+                    const osc2 = audioContext.createOscillator();
+                    const gain2 = audioContext.createGain();
+                    osc2.connect(gain2);
+                    gain2.connect(audioContext.destination);
+                    osc2.frequency.value = 554;
+                    osc2.type = 'sine';
+                    gain2.gain.setValueAtTime(0, audioContext.currentTime);
+                    gain2.gain.linearRampToValueAtTime(0.2, audioContext.currentTime + 0.1);
+                    gain2.gain.linearRampToValueAtTime(0, audioContext.currentTime + 0.8);
+                    osc2.start(audioContext.currentTime);
+                    osc2.stop(audioContext.currentTime + 0.8);
+                }, 200);
+            } catch (e) {
+                console.log('Audio not available');
+            }
+        }
+
+        function startSession() {
+            sessionRunning = true;
+            sessionStartTime = Date.now();
+            warningPlayed = { ten: false, five: false };
+            startBtn.textContent = 'Läuft...';
+            startBtn.classList.add('running');
+            setSessionState('normal');
+        }
+
+        function manualStart() {
+            if (!sessionRunning) {
+                startSession();
+            }
+        }
+
+        function resetSession() {
+            sessionRunning = false;
+            sessionStartTime = null;
+            warningPlayed = { ten: false, five: false };
+            
+            sessionTimeEl.textContent = '--:--';
+            sessionTimeEl.className = 'session-time idle';
+            sessionLabelEl.textContent = 'Bereit';
+            updateHourglass(0);
+            
+            startBtn.textContent = 'Manuell starten';
+            startBtn.classList.remove('running');
+            
+            document.body.className = '';
+        }
+
+        function updateDuration() {
+            const minutes = parseInt(durationInput.value) || 50;
+            sessionDuration = minutes * 60 * 1000;
+            if (!sessionRunning) resetSession();
+        }
+
+        function toggleFullscreen() {
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen();
+            } else {
+                document.exitFullscreen();
+            }
+        }
+
+        document.addEventListener('keydown', (e) => {
+            if (e.code === 'Space') {
+                e.preventDefault();
+                manualStart();
+            } else if (e.code === 'KeyR') {
+                resetSession();
+            } else if (e.code === 'KeyF' || e.key === 'F11') {
+                e.preventDefault();
+                toggleFullscreen();
+            }
+        });
+
+        // Initialize
+        updateCurrentTime();
+        updateHourglass(0);
+        checkAutoStart();
+        
+        // Update loops
+        setInterval(updateCurrentTime, 1000);
+        setInterval(updateSessionTimer, 100);
+        setInterval(checkAutoStart, 1000);
+
+        document.addEventListener('contextmenu', e => e.preventDefault());
+
+        // PWA Service Worker Registration
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('./sw.js')
+                .then(reg => console.log('Service Worker registriert'))
+                .catch(err => console.log('Service Worker Fehler:', err));
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <title>Icon Generator</title>
+    <style>
+        body { font-family: sans-serif; padding: 2rem; background: #1a1d23; color: white; }
+        canvas { border: 1px solid #333; margin: 1rem; }
+        button { padding: 1rem 2rem; font-size: 1rem; margin: 0.5rem; cursor: pointer; }
+        .icons { display: flex; gap: 2rem; flex-wrap: wrap; }
+    </style>
+</head>
+<body>
+    <h1>PWA Icon Generator</h1>
+    <p>Klicke auf die Buttons um die Icons herunterzuladen:</p>
+
+    <div class="icons">
+        <div>
+            <canvas id="icon192" width="192" height="192"></canvas>
+            <br>
+            <button onclick="download('icon192', 'icon-192.png')">icon-192.png herunterladen</button>
+        </div>
+        <div>
+            <canvas id="icon512" width="512" height="512"></canvas>
+            <br>
+            <button onclick="download('icon512', 'icon-512.png')">icon-512.png herunterladen</button>
+        </div>
+    </div>
+
+    <script>
+        function drawIcon(canvas) {
+            const ctx = canvas.getContext('2d');
+            const size = canvas.width;
+            const scale = size / 100;
+
+            // Hintergrund
+            ctx.fillStyle = '#1a1d23';
+            ctx.fillRect(0, 0, size, size);
+
+            // Sanduhr zeichnen
+            ctx.save();
+            ctx.translate(size/2, size/2);
+            ctx.scale(scale * 0.7, scale * 0.7);
+
+            // Rahmen oben und unten
+            ctx.fillStyle = '#242830';
+            ctx.strokeStyle = 'rgba(255,255,255,0.25)';
+            ctx.lineWidth = 1.5;
+
+            // Oberer Rahmen
+            roundRect(ctx, -35, -55, 70, 10, 3);
+            ctx.fill();
+            ctx.stroke();
+
+            // Unterer Rahmen
+            roundRect(ctx, -35, 45, 70, 10, 3);
+            ctx.fill();
+            ctx.stroke();
+
+            // Glas
+            ctx.strokeStyle = 'rgba(255,255,255,0.25)';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(-30, -45);
+            ctx.lineTo(-30, -5);
+            ctx.quadraticCurveTo(-30, 0, 0, 0);
+            ctx.quadraticCurveTo(30, 0, 30, -5);
+            ctx.lineTo(30, -45);
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.moveTo(-30, 45);
+            ctx.lineTo(-30, 5);
+            ctx.quadraticCurveTo(-30, 0, 0, 0);
+            ctx.quadraticCurveTo(30, 0, 30, 5);
+            ctx.lineTo(30, 45);
+            ctx.stroke();
+
+            // Sand oben (grün)
+            ctx.fillStyle = '#4ade80';
+            ctx.beginPath();
+            ctx.moveTo(-28, -43);
+            ctx.lineTo(-28, -20);
+            ctx.lineTo(0, -5);
+            ctx.lineTo(28, -20);
+            ctx.lineTo(28, -43);
+            ctx.closePath();
+            ctx.fill();
+
+            // Sand unten (grün)
+            ctx.beginPath();
+            ctx.moveTo(-28, 43);
+            ctx.lineTo(-28, 30);
+            ctx.lineTo(0, 10);
+            ctx.lineTo(28, 30);
+            ctx.lineTo(28, 43);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.restore();
+        }
+
+        function roundRect(ctx, x, y, w, h, r) {
+            ctx.beginPath();
+            ctx.moveTo(x + r, y);
+            ctx.lineTo(x + w - r, y);
+            ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+            ctx.lineTo(x + w, y + h - r);
+            ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+            ctx.lineTo(x + r, y + h);
+            ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+            ctx.lineTo(x, y + r);
+            ctx.quadraticCurveTo(x, y, x + r, y);
+            ctx.closePath();
+        }
+
+        function download(canvasId, filename) {
+            const canvas = document.getElementById(canvasId);
+            const link = document.createElement('a');
+            link.download = filename;
+            link.href = canvas.toDataURL('image/png');
+            link.click();
+        }
+
+        // Icons beim Laden generieren
+        drawIcon(document.getElementById('icon192'));
+        drawIcon(document.getElementById('icon512'));
+    </script>
+</body>
+</html>
